@@ -39,13 +39,32 @@ NativeChecker.kt  ──(JNI)──▶  native-lib.cpp (C++17)
 
 | Check | What It Detects | Score Penalty |
 |-------|----------------|---------------|
-| Su binary | `/system/xbin/su` file presence | −70 |
+| Su binary | A `su` file in any of 9 common paths (`/system/xbin`, `/system/bin`, `/sbin`, `/su/bin`, `/data/local/...`) | −70 |
 | Build tags | `ro.build.tags` contains `test-keys` | −15 |
 | Debuggable flag | `ro.debuggable == 1` | −10 |
 | Secure flag | `ro.secure == 0` | −10 |
 | SELinux enforcement | `/sys/fs/selinux/enforce == 0` | −10 |
 
 Score is clamped to the range `[0, 100]`.
+
+The native layer returns one JSON object, which the app shows under the score:
+
+```json
+{
+  "suFound": false,
+  "suPath": "",
+  "roBuildTags": "release-keys",
+  "roDebuggable": "0",
+  "roSecure": "1",
+  "selinuxEnforce": ""
+}
+```
+
+An empty `selinuxEnforce` means the file couldn't be read. Many Android versions don't let ordinary apps read `/sys/fs/selinux/enforce`, and an unreadable file costs no points.
+
+### Limitations
+
+These are classic, easy-to-read signals, chosen to show the JNI and NDK side clearly. Root-hiding tools such as Magisk's DenyList can hide all of them, so this is a teaching demo, not a replacement for server-side attestation like the Play Integrity API.
 
 ---
 
@@ -55,7 +74,7 @@ Score is clamped to the range `[0, 100]`.
 graph TD
     A[Jetpack Compose UI] -->|Button tap| B[NativeChecker.kt]
     B -->|JNI call| C[native-lib.cpp / C++17]
-    C -->|stat| D["Filesystem: /system/xbin/su"]
+    C -->|stat| D["Filesystem: common su paths"]
     C -->|__system_property_get| E[System Properties]
     C -->|read| F["/sys/fs/selinux/enforce"]
     C -->|JSON string| B
@@ -87,8 +106,8 @@ app/src/main/
 ### Build & Run
 
 ```bash
-git clone https://github.com/abdulmuhg/RootIntegrityDetector.git
-cd RootIntegrityDetector
+git clone https://github.com/abdulmuhg/rootintegritydetector.git
+cd rootintegritydetector
 ```
 
 1. Open the project in Android Studio
